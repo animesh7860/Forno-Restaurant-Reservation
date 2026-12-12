@@ -1,4 +1,7 @@
-# Forno — Full-Stack Restaurant Site (Python/Flask + MongoDB backend)
+# Forno — Full-Stack Restaurant Reservation Platform
+
+Full-stack restaurant reservation platform built with Flask and MongoDB Atlas.
+## Project Overview
 
 This project has two parts:
 - `frontend/index.html` — the restaurant website (floor plan + reservation form)
