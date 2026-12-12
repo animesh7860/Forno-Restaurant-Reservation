@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Forno — Reservations Admin</title>
+<style>
+  body{ font-family:-apple-system,sans-serif; background:#1B1815; color:#F4EFE4; padding:40px; }
+  h1{ font-weight:500; margin-bottom:4px; }
+  p.hint{ color:rgba(244,239,228,0.55); font-size:0.85rem; margin-bottom:24px; }
+  table{ width:100%; border-collapse:collapse; font-size:0.9rem; }
+  th, td{ text-align:left; padding:10px 12px; border-bottom:1px solid rgba(244,239,228,0.12); }
+  th{ color:#C9A227; text-transform:uppercase; font-size:0.72rem; letter-spacing:0.05em; }
+  select{ background:#2A2521; color:#F4EFE4; border:1px solid rgba(244,239,228,0.25); padding:4px 8px; border-radius:3px; }
+  .status-pending{ color:#C9A227; }
+  .status-confirmed{ color:#639922; }
+  .status-cancelled{ color:#E24B4A; }
+  #err{ color:#E24B4A; }
+  input#keyInput{ background:#2A2521; color:#F4EFE4; border:1px solid rgba(244,239,228,0.25); padding:8px 10px; border-radius:3px; margin-right:8px; width:280px; }
+  button{ background:#C9A227; color:#1B1815; border:none; padding:8px 16px; border-radius:3px; cursor:pointer; font-weight:500; }
+</style>
+</head>
+<body>
+  <h1>Reservations</h1>
+  <p class="hint">Pulled live from MongoDB via the backend API.</p>
+
+  <div style="margin-bottom:24px;">
+    <input type="text" id="keyInput" placeholder="Enter your ADMIN_KEY">
+    <button onclick="loadReservations()">Load</button>
+  </div>
+
+  <p id="err"></p>
+  <table id="resTable" style="display:none;">
+    <thead>
+      <tr>
+        <th>Name</th><th>Phone</th><th>Date</th><th>Time</th><th>Guests</th><th>Table</th><th>Notes</th><th>Status</th>
+      </tr>
+    </thead>
+    <tbody id="resBody"></tbody>
+  </table>
+
+<script>
+  const API_BASE_URL = 'http://localhost:4000';
+
+  async function loadReservations(){
+    const key = document.getElementById('keyInput').value;
+    const err = document.getElementById('err');
+    const table = document.getElementById('resTable');
+    const body = document.getElementById('resBody');
+    err.textContent = '';
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/reservations?key=${encodeURIComponent(key)}`);
+      const data = await res.json();
+
+      if (!data.success){
+        err.textContent = data.message || 'Failed to load.';
+        table.style.display = 'none';
+        return;
+      }
+
+      body.innerHTML = '';
+      data.reservations.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.name}</td>
+          <td>${r.phone}</td>
+          <td>${r.date}</td>
+          <td>${r.time}</td>
+          <td>${r.guests}</td>
+          <td>${r.table}</td>
+          <td>${r.notes || '—'}</td>
+          <td>
+            <select class="status-${r.status}" onchange="updateStatus('${r._id}', this.value, '${key}')">
+              <option value="pending" ${r.status==='pending'?'selected':''}>Pending</option>
+              <option value="confirmed" ${r.status==='confirmed'?'selected':''}>Confirmed</option>
+              <option value="cancelled" ${r.status==='cancelled'?'selected':''}>Cancelled</option>
+            </select>
+          </td>
+        `;
+        body.appendChild(tr);
+      });
+      table.style.display = data.reservations.length ? 'table' : 'none';
+      if (!data.reservations.length) err.textContent = 'No reservations yet.';
+    } catch(e){
+      err.textContent = 'Could not reach the backend. Is it running?';
+    }
+  }
+
+  async function updateStatus(id, status, key){
+    await fetch(`${API_BASE_URL}/api/reservations/${id}?key=${encodeURIComponent(key)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    loadReservations();
+  }
+</script>
+</body>
+</html>
